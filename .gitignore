@@ -1,0 +1,35 @@
+# Python and local environments
+__pycache__/
+*.py[cod]
+*.log
+.venv/
+venv/
+deep-learning/venv/
+
+# Local data, media, databases and generated output
+storage/
+deep-learning/results/
+deep-learning/runs/
+database/*.db
+database/*.sqlite*
+*.sqlite3
+*.db-wal
+*.db-shm
+
+# Large local models and datasets (provide setup instructions instead)
+deep-learning/models/**/*.pt
+deep-learning/models/**/*.onnx
+deep-learning/models/**/*.joblib
+deep-learning/models/**/*.pth
+deep-learning/models/**/*.safetensors
+deep-learning/dataset/
+deep-learning/data/
+
+# Secrets and build artifacts
+.env
+.env.*
+!.env.example
+dist/
+build/
+node_modules/
+.pytest_cache/

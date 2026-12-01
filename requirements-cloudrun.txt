@@ -1,0 +1,3 @@
+# Cloud Run's image-analysis runtime. Model weights are supplied separately.
+-r deep-learning/requirements.txt
+-r deep-learning/requirements-disaster.txt

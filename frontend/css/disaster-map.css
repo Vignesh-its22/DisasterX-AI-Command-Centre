@@ -1,0 +1,21 @@
+/* Self-hosted visual layer: no font or map tile requests leave the local app. */
+.brand,.brand-mark,.topbar h1,.kpis strong,.panel-head h2,.agent-card b,.obs-main b{font-family:'Segoe UI',Arial,sans-serif!important}
+.incident-panel input,.incident-panel select,.primary,.secondary,.nav-item,.topbar p,.incident-panel label,.kpis small,.form-note,.map-legend,.agent-card small,.notice p,.obs-main p,.obs-action p,.empty-state,.map-status,footer a{font-family:'Segoe UI',Arial,sans-serif!important}
+.connection.offline{color:var(--red)}.connection.offline i{background:var(--red);box-shadow:0 0 10px #ff667866}
+.rail-label,.eyebrow,.kpi-label,.brand small,.rail-bottom,.top-actions,.demo-banner b,.step-badge,.status-pill,.map-disclaimer,.agent-card>span,.agent-card.done:after,.priority,.score,.coords,.obs-action small,footer{font-family:Consolas,'Courier New',monospace!important}
+.map-panel #incident-map{position:relative}
+.map-panel #incident-map svg{display:block;width:100%;height:100%}
+.map-observation{cursor:pointer;outline:none}
+.map-observation:hover circle:nth-child(2),.map-observation:focus circle:nth-child(2){stroke:#fff;stroke-width:4}
+.map-controls{position:absolute;right:10px;top:10px;display:grid;gap:4px}
+.map-controls button{width:30px;height:29px;border:1px solid #476071;border-radius:5px;background:#0b1924;color:#e8f3fa;font:600 17px 'Segoe UI',Arial,sans-serif;cursor:pointer}
+.map-controls button:hover,.map-controls button:focus{border-color:var(--mint);color:var(--mint)}
+.map-status{min-height:29px;margin:9px 1px 0;color:#99acba;font-size:10px;line-height:1.5}
+.map-data-tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:8px}
+.map-data-button,.map-data-clear{border:1px solid #355366;border-radius:5px;background:#102536;color:#c6d9e4;padding:7px 9px;font-size:10px;cursor:pointer}
+.map-data-button:hover,.map-data-clear:hover{border-color:var(--mint);color:var(--mint)}
+.map-data-button input{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
+.map-data-tools>span{color:#7f94a5;font-size:9px}
+.map-data-clear[hidden]{display:none}
+.export-actions{display:flex;gap:7px}
+@media(max-width:450px){.export-actions{gap:5px}.export-actions .secondary{padding:8px;font-size:10px}}

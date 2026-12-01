@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#07131f">
+  <title>DisasterX AI | Disaster Intelligence</title>
+  <link rel="stylesheet" href="css/disaster.css">
+  <link rel="stylesheet" href="css/disaster-map.css">
+</head>
+<body>
+  <aside class="rail">
+    <a class="brand" href="/" aria-label="DisasterX AI home"><span class="brand-mark">X</span><span>DISASTERX AI<small>RESPONSE INTELLIGENCE</small></span></a>
+    <div class="rail-label">COMMAND</div>
+    <a class="nav-item active" href="#overview"><span>◫</span> Overview</a>
+    <a class="nav-item" href="#map-panel"><span>⌖</span> Live situation</a>
+    <a class="nav-item" href="#agents-panel"><span>◉</span> Agent analysis</a>
+    <a class="nav-item" href="#response-panel"><span>↗</span> Response plan</a>
+    <a class="nav-item" href="#evidence-panel"><span>⇧</span> Evidence intake</a>
+    <a class="nav-item" href="#reports-panel"><span>↓</span> Reports & exports</a>
+    <div class="rail-bottom"><span class="secure-dot"></span><div><b>SECURE SESSION</b><small>Same-origin API · private evidence storage</small></div><button id="logout-button" type="button" hidden>Sign out</button></div>
+  </aside>
+
+  <main class="main" id="overview">
+    <header class="topbar"><div><div class="eyebrow">DISASTER MANAGEMENT / OPERATIONS</div><h1>DisasterX AI Command Centre</h1><p>Intelligent Disaster Assessment. Faster Emergency Response.</p></div><div class="top-actions"><button id="theme-toggle" class="secondary" type="button" aria-label="Toggle colour theme">Light theme</button><span class="connection" id="connection-status"><i></i> CHECKING API</span><span class="clock" id="clock">--:-- UTC</span></div></header>
+    <div class="demo-banner"><b>DATA PROVENANCE</b><span>Training scenario results are synthetic. Uploaded evidence is only called analyzed when a compatible local model has completed inference. Map context is illustrative unless you load a verified GIS layer.</span></div>
+
+    <section class="kpis" aria-label="Situation summary">
+      <article><span class="kpi-label">PRIORITY OBSERVATIONS</span><strong id="kpi-observations">—</strong><small>Across the assessed incident</small></article>
+      <article><span class="kpi-label">CRITICAL ZONES</span><strong class="critical-text" id="kpi-critical">—</strong><small>People or access at immediate risk</small></article>
+      <article><span class="kpi-label">RESPONSE TEAMS</span><strong id="kpi-teams">—</strong><small>Available after suggested assignment</small></article>
+      <article><span class="kpi-label">EVIDENCE QUALITY</span><strong class="demo-text" id="kpi-evidence">WAITING</strong><small id="kpi-evidence-note">No evidence has been processed</small></article>
+    </section>
+    <section class="detection-breakdown" aria-label="Detection and impact totals"><article><small>PEOPLE</small><b id="count-people">—</b></article><article><small>VEHICLES</small><b id="count-vehicles">—</b></article><article><small>BUILDINGS</small><b id="count-buildings">—</b></article><article><small>DAMAGE LABELS</small><b id="count-damage">—</b></article><article><small>AFFECTED AREA</small><b id="count-area">—</b></article><article><small>ACTIVE AGENTS</small><b id="count-agents">—</b></article></section>
+
+    <section class="panel evidence-panel" id="evidence-panel">
+      <div class="panel-head"><div><div class="eyebrow">01 / SECURE EVIDENCE INTAKE</div><h2>Satellite, UAV and GIS data</h2></div><span class="step-badge" id="model-status">CHECKING MODEL</span></div>
+      <p class="form-note">Private, size-limited uploads. Images/videos are queued; model inference runs only when the configured local ONNX model and runtime are available. Geospatial layers are validated and imported.</p>
+      <form id="upload-form" class="upload-form">
+        <label>Data source<select id="upload-source"><option value="uav_image">UAV image · JPG/PNG</option><option value="uav_video">UAV video · MP4</option><option value="satellite_image">Satellite image · JPG/PNG/TIFF</option><option value="geospatial_layer">GIS layer · GeoJSON</option><option value="flight_log">Flight log · CSV</option></select></label>
+        <label>Evidence file<input id="upload-file" type="file" accept=".jpg,.jpeg,.png,.tif,.tiff,.mp4,.geojson,.json,.csv" required></label>
+        <details class="metadata-details"><summary>Optional UAV camera and GNSS metadata</summary><label>Capture metadata JSON<textarea id="capture-metadata" rows="3" maxlength="4096" placeholder='{"latitude":13.08,"longitude":80.27,"altitude_agl_m":80,"yaw_deg":0,"pitch_down_deg":90,"roll_deg":0,"focal_x_px":1200,"focal_y_px":1200,"principal_x_px":640,"principal_y_px":360}'></textarea></label><small>Required fields for approximate pixel-to-ground projection; source accuracy is not independently validated.</small></details>
+        <button class="primary" id="upload-button" type="submit"><span>⇧</span> Upload securely</button><p id="upload-note" class="form-note" aria-live="polite"></p>
+      </form>
+      <div class="asset-summary"><b>Evidence queue</b><span id="asset-count">No assets yet</span><button class="secondary" id="refresh-assets" type="button">Refresh</button></div>
+      <div id="asset-list" class="asset-list"><div class="empty-state">Uploaded assets and real processing status appear here.</div></div>
+    </section>
+
+    <section class="workspace-grid">
+      <article class="panel incident-panel">
+        <div class="panel-head"><div><div class="eyebrow">01 / INCIDENT SETUP</div><h2>Assessment parameters</h2></div><span class="step-badge">INPUT</span></div>
+        <form id="incident-form">
+          <label>Incident name<input id="incident-name" maxlength="100" value="Chennai Flood Response - Training" required></label>
+          <div class="two-col"><label>Hazard type<select id="hazard"><option value="flood">Flood</option><option value="cyclone">Cyclone</option><option value="earthquake">Earthquake</option><option value="landslide">Landslide</option></select></label><label>Available teams<input id="teams" type="number" min="0" max="100" value="4" required></label></div>
+          <div class="two-col"><label>Latitude<input id="latitude" type="number" min="-90" max="90" step="any" value="13.0827" required></label><label>Longitude<input id="longitude" type="number" min="-180" max="180" step="any" value="80.2707" required></label></div>
+          <label>Response vehicles<input id="vehicles" type="number" min="0" max="100" value="3" required></label>
+          <button class="primary" id="assess-button" type="submit" disabled><span>▶</span> Run multi-agent assessment</button>
+          <p class="form-note" id="form-note" aria-live="polite">The sample workflow runs locally using transparent rules and synthetic evidence.</p>
+        </form>
+      </article>
+
+      <article class="panel map-panel" id="map-panel">
+        <div class="panel-head"><div><div class="eyebrow">02 / GEOSPATIAL OVERVIEW</div><h2 id="map-title">Incident map</h2></div><span class="step-badge">GEOJSON</span></div>
+        <div id="incident-map" aria-label="Illustrative local tactical map showing demonstration observations"></div>
+        <p id="map-status" class="map-status" aria-live="polite">Run an assessment, then select a numbered observation. Map context is synthetic.</p>
+        <div class="map-data-tools"><label class="map-data-button" for="local-map-file">＋ Load local GeoJSON<input id="local-map-file" type="file" accept=".geojson,.json,application/geo+json,application/json"></label><button id="clear-map-data" class="map-data-clear" type="button" hidden>Clear layer</button><span id="map-data-status">Optional · up to 5 MB · stays in this browser</span></div>
+        <div class="map-legend"><span><i class="legend-dot red"></i>Critical</span><span><i class="legend-dot amber"></i>High</span><span><i class="legend-dot blue"></i>Moderate</span><span id="map-disclaimer" class="map-disclaimer">Illustrative street grid · no live basemap</span></div>
+      </article>
+    </section>
+
+    <section class="panel agents-panel" id="agents-panel">
+      <div class="panel-head"><div><div class="eyebrow">03 / COORDINATED ANALYSIS</div><h2>Specialist agent workflow</h2></div><span class="status-pill" id="agent-status">AWAITING RUN</span></div>
+      <div class="agent-grid" id="agent-grid"><div class="agent-card idle"><span>01</span><b>Image intelligence</b><small>Waiting for evidence</small></div><div class="agent-card idle"><span>02</span><b>Damage assessment</b><small>Waiting for evidence</small></div><div class="agent-card idle"><span>03</span><b>Geospatial intelligence</b><small>Waiting for evidence</small></div><div class="agent-card idle"><span>04</span><b>Risk prioritisation</b><small>Waiting for evidence</small></div><div class="agent-card idle"><span>05</span><b>Emergency response</b><small>Waiting for evidence</small></div><div class="agent-card idle"><span>06</span><b>Report generation</b><small>Waiting for evidence</small></div></div>
+    </section>
+
+    <section id="reports-panel" class="panel reports-panel"><div class="panel-head"><div><div class="eyebrow">05 / REPORTS & EXPORTS</div><h2>Processed evidence outputs</h2></div></div><p class="form-note">Select a completed evidence item above to download its annotated media, detection JSON/CSV, georeferenced GeoJSON, or structured report. Exports reflect stored processing output, not training fixtures.</p><div id="artifact-links" class="export-actions"><span class="empty-state">No processed evidence selected.</span></div></section>
+
+    <section class="panel response-panel" id="response-panel">
+      <div class="panel-head"><div><div class="eyebrow">04 / DECISION SUPPORT</div><h2>Prioritized observations & recommended actions</h2></div><div class="export-actions"><button id="export-button" class="secondary" type="button" disabled>↓ GeoJSON</button><button id="export-csv-button" class="secondary" type="button" disabled>↓ CSV</button></div></div>
+      <div class="notice"><span>ⓘ</span><p><b>Human confirmation required.</b> Recommendations are decision support, not dispatch orders. Validate safety, coordinates and current road conditions with responders.</p></div>
+      <div id="observation-list" class="observation-list"><div class="empty-state">Run the assessment to see prioritized response zones.</div></div>
+    </section>
+
+    <footer><span>DISASTERX AI · RESPONSE INTELLIGENCE</span><span>Human-reviewed decision support · v1.0</span><a href="/index.html">Open AgriTwin workspace</a></footer>
+  </main>
+  <script src="js/disaster.js"></script>
+</body>
+</html>
