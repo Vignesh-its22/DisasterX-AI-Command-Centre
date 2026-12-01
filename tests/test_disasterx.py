@@ -20,7 +20,8 @@ sys.path.insert(0, str(ROOT / "deep-learning"))
 from disaster_agents import orchestrate_incident  # noqa: E402
 from disaster_response import IncidentRequest, build_assessment  # noqa: E402
 from georeferencing import evaluate_gcp_errors, georeference_pixel  # noqa: E402
-from media_store import _safe_display_name, _validate_geojson, store_request_body  # noqa: E402
+from media_store import ASSET_ROOT, _connect, _safe_display_name, _validate_geojson, get_response_plan, init_media_store, list_response_plans  # noqa: E402
+from planning_api import ResponsePlanRequest, create_response_plan  # noqa: E402
 from security import create_session, hash_password, verify_password, verify_session  # noqa: E402
 
 
@@ -100,6 +101,46 @@ class AgentWorkflowTests(unittest.TestCase):
         self.assertEqual(len(result["geojson"]["features"]), len(result["observations"]))
 
 
+class ResponsePlanningTests(unittest.TestCase):
+    def test_processed_detection_joins_operator_geojson_and_capacity(self):
+        from media_api import delete_asset
+        from uuid import uuid4
+
+        init_media_store()
+        evidence_id = uuid4().hex
+        layer_id = uuid4().hex
+        ASSET_ROOT.mkdir(parents=True, exist_ok=True)
+        evidence_path = ASSET_ROOT / f"{evidence_id}.png"
+        layer_path = ASSET_ROOT / f"{layer_id}.geojson"
+        evidence_path.write_bytes(b"test-evidence")
+        layer = {"type": "FeatureCollection", "features": [
+            {"type": "Feature", "id": "hospital-1", "geometry": {"type": "Point", "coordinates": [80.001, 13]}, "properties": {"amenity": "hospital"}},
+            {"type": "Feature", "id": "road-1", "geometry": {"type": "LineString", "coordinates": [[79.99, 13], [80.01, 13]]}, "properties": {"access_status": "blocked"}},
+        ]}
+        layer_bytes = json.dumps(layer).encode()
+        layer_path.write_bytes(layer_bytes)
+        now = "2026-12-01T00:00:00+00:00"
+        detection = {"id": "person-1", "class": "person", "confidence": 0.9, "latitude": 13.0, "longitude": 80.0, "georeference_status": "APPROXIMATE"}
+        result = {"inference_performed": True, "model_name": "local-test-model.onnx", "assessment": {"observations": [detection]}}
+        conn = _connect()
+        conn.execute("INSERT INTO disaster_assets(asset_id,display_name,stored_name,asset_kind,media_type,size_bytes,sha256,created_at,status,metadata_json,result_json) VALUES(?,?,?,?,?,?,?,?,?,?,?)", (evidence_id, "processed.png", evidence_path.name, "uav_image", "image/png", evidence_path.stat().st_size, "a" * 64, now, "COMPLETE", "{}", json.dumps(result)))
+        conn.execute("INSERT INTO disaster_assets(asset_id,display_name,stored_name,asset_kind,media_type,size_bytes,sha256,created_at,status,metadata_json) VALUES(?,?,?,?,?,?,?,?,?,?)", (layer_id, "roads-and-hospitals.geojson", layer_path.name, "geospatial_layer", "application/geo+json", len(layer_bytes), "b" * 64, now, "IMPORTED", "{}"))
+        conn.commit(); conn.close()
+
+        plan = create_response_plan(evidence_id, ResponsePlanRequest(geojson_asset_ids=[layer_id], available_teams=1, available_vehicles=1))
+        self.assertEqual(plan["facility_count"], 1)
+        self.assertEqual(plan["road_segment_count"], 1)
+        self.assertEqual(plan["blocked_or_restricted_road_count"], 1)
+        self.assertEqual(len(plan["workflow"]["agents"]), 6)
+        self.assertEqual(plan["workflow"]["agents"][2]["nearest_facilities"][0]["facility_id"], "hospital-1")
+        self.assertEqual(plan["workflow"]["agents"][2]["nearest_facilities"][0]["verification_status"], "OPERATOR_SUPPLIED_UNVERIFIED")
+        self.assertFalse(plan["workflow"]["assignments"][0]["access_verified"])
+        self.assertEqual(list_response_plans(evidence_id)[0]["plan_id"], plan["plan_id"])
+        self.assertEqual(get_response_plan(plan["plan_id"], evidence_id)["facility_count"], 1)
+        delete_asset(evidence_id)
+        delete_asset(layer_id)
+
+
 class MediaValidationTests(unittest.TestCase):
     def test_filename_path_is_reduced_to_display_basename(self):
         self.assertEqual(_safe_display_name(r"..\..\secret.png"), "secret.png")
@@ -127,6 +168,8 @@ class ApiIntegrationTests(unittest.TestCase):
     def test_health_and_assessment_api(self):
         from disaster_response import assess_incident
         self.assertEqual(self.main.health_check()["service"], "DisasterX AI API")
+        paths = set(self.main.app.openapi()["paths"])
+        self.assertIn("/api/disaster/assets/{asset_id}/response-plans", paths)
         result = assess_incident(IncidentRequest(name="API flood test", latitude=13, longitude=80, hazard="flood", available_teams=1, available_vehicles=1))
         self.assertEqual(len(result["agents"]), 6)
 

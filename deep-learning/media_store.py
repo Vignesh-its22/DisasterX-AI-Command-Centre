@@ -43,6 +43,10 @@ def init_media_store() -> None:
         sha256 TEXT NOT NULL, created_at TEXT NOT NULL, status TEXT NOT NULL,
         metadata_json TEXT NOT NULL DEFAULT '{}', result_json TEXT, error_code TEXT
     )""")
+    conn.execute("""CREATE TABLE IF NOT EXISTS disaster_response_plans (
+        plan_id TEXT PRIMARY KEY, asset_id TEXT NOT NULL, created_at TEXT NOT NULL,
+        result_json TEXT NOT NULL
+    )""")
     conn.commit()
     conn.close()
 
@@ -287,6 +291,30 @@ def list_assets(limit: int = 50) -> list[dict]:
     rows = conn.execute("SELECT asset_id FROM disaster_assets ORDER BY created_at DESC LIMIT ?", (min(100, max(1, int(limit))),)).fetchall()
     conn.close()
     return [get_asset(row["asset_id"]) for row in rows]
+
+
+def save_response_plan(plan_id: str, asset_id: str, created_at: str, result: dict) -> None:
+    init_media_store()
+    conn = _connect()
+    conn.execute("INSERT INTO disaster_response_plans(plan_id,asset_id,created_at,result_json) VALUES(?,?,?,?)", (plan_id, asset_id, created_at, json.dumps(result)))
+    conn.commit()
+    conn.close()
+
+
+def get_response_plan(plan_id: str, asset_id: str) -> dict | None:
+    init_media_store()
+    conn = _connect()
+    row = conn.execute("SELECT result_json FROM disaster_response_plans WHERE plan_id=? AND asset_id=?", (plan_id, asset_id)).fetchone()
+    conn.close()
+    return json.loads(row["result_json"]) if row else None
+
+
+def list_response_plans(asset_id: str) -> list[dict]:
+    init_media_store()
+    conn = _connect()
+    rows = conn.execute("SELECT plan_id,created_at FROM disaster_response_plans WHERE asset_id=? ORDER BY created_at DESC LIMIT 50", (asset_id,)).fetchall()
+    conn.close()
+    return [dict(row) for row in rows]
 
 
 def internal_asset_path(asset_id: str) -> Path | None:

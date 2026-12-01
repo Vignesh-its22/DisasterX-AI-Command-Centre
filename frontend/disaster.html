@@ -78,6 +78,15 @@
     <section class="panel response-panel" id="response-panel">
       <div class="panel-head"><div><div class="eyebrow">04 / DECISION SUPPORT</div><h2>Prioritized observations & recommended actions</h2></div><div class="export-actions"><button id="export-button" class="secondary" type="button" disabled>↓ GeoJSON</button><button id="export-csv-button" class="secondary" type="button" disabled>↓ CSV</button></div></div>
       <div class="notice"><span>ⓘ</span><p><b>Human confirmation required.</b> Recommendations are decision support, not dispatch orders. Validate safety, coordinates and current road conditions with responders.</p></div>
+      <form id="response-plan-form" class="response-planner-form">
+        <label>Available teams<input id="plan-teams" type="number" min="0" max="500" value="4" required></label>
+        <label>Available vehicles<input id="plan-vehicles" type="number" min="0" max="500" value="3" required></label>
+        <label class="plan-layers">Use imported road/facility GeoJSON layers<select id="plan-layers" multiple size="3" aria-describedby="plan-layer-help"></select><small id="plan-layer-help">Select up to five layers. Feature properties identify facilities and road access status.</small></label>
+        <button class="primary" id="plan-response-button" type="submit" disabled>Build response plan from selected evidence</button>
+        <p id="plan-note" class="form-note" aria-live="polite">Select “View analysis” on a completed inference asset, then build its response plan.</p>
+      </form>
+      <div id="saved-response-plans" class="saved-response-plans" aria-label="Saved response plans"></div>
+      <div id="response-plan-results" class="response-plan-results"><div class="empty-state">No response plan has been calculated.</div></div>
       <div id="observation-list" class="observation-list"><div class="empty-state">Run the assessment to see prioritized response zones.</div></div>
     </section>
 

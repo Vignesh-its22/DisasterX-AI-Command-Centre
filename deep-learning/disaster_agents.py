@@ -71,7 +71,14 @@ def geospatial_intelligence(detections: list[dict], facilities: list[dict] | Non
         valid = [f for f in facilities if f.get("latitude") is not None and f.get("longitude") is not None]
         if valid:
             facility = min(valid, key=lambda f: _distance_m(item, f))
-            nearest.append({"detection_id": item.get("id"), "facility_id": facility.get("id"), "distance_m": round(_distance_m(item, facility), 1)})
+            nearest.append({
+                "detection_id": item.get("id"),
+                "facility_id": facility.get("id"),
+                "facility_type": facility.get("facility_type"),
+                "distance_m": round(_distance_m(item, facility), 1),
+                "source_asset_id": facility.get("source_asset_id"),
+                "verification_status": facility.get("verification_status", "UNSPECIFIED"),
+            })
     return {
         "name": AGENT_ORDER[2],
         "status": "ANALYSED" if facilities or roads else "COORDINATES_ONLY",
@@ -135,7 +142,7 @@ def plan_response(detections: list[dict], resources: dict, geo: dict) -> dict:
             action = "Request structural damage verification; do not enter until cleared by responders."
         else:
             action = "Queue for dispatcher review; monitor for additional evidence."
-        assignments.append({"detection_id": item.get("id"), "priority": item.get("priority"), "action": action, "human_confirmation_required": True, "access_verified": bool(geo.get("road_segment_count"))})
+        assignments.append({"detection_id": item.get("id"), "priority": item.get("priority"), "action": action, "human_confirmation_required": True, "access_verified": False, "road_layer_supplied": bool(geo.get("road_segment_count"))})
     return {
         "name": AGENT_ORDER[4], "status": "RULE_BASED",
         "assignments": assignments,

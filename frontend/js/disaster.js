@@ -19,6 +19,10 @@
   const assetList = document.getElementById("asset-list");
   const uploadForm = document.getElementById("upload-form");
   const artifactLinks = document.getElementById("artifact-links");
+  const plannerForm = document.getElementById("response-plan-form");
+  const planLayerSelect = document.getElementById("plan-layers");
+  const planResults = document.getElementById("response-plan-results");
+  const savedPlans = document.getElementById("saved-response-plans");
 
   const storedTheme = localStorage.getItem("disasterx-theme");
   if (storedTheme === "light") document.documentElement.dataset.theme = "light";
@@ -89,11 +93,21 @@
 
   const wait = (ms) => new Promise((resolve) => window.setTimeout(resolve, ms));
   const safeText = (value) => String(value ?? "");
+  const apiErrorMessage = (payload, fallback) => {
+    const detail = payload && payload.detail;
+    if (typeof detail === "string") return detail;
+    if (Array.isArray(detail)) {
+      const messages = detail.map((item) => typeof item?.msg === "string" ? item.msg : "").filter(Boolean);
+      if (messages.length) return messages.join("; ");
+    }
+    return fallback;
+  };
   async function refreshAssets() {
     const response = await fetch("/api/disaster/assets", { cache: "no-store" });
     if (!response.ok) throw new Error("Could not load evidence queue.");
     const data = await response.json();
     const assets = data.assets || [];
+    updatePlanLayerOptions(assets);
     document.getElementById("asset-count").textContent = `${assets.length} item${assets.length === 1 ? "" : "s"}`;
     assetList.replaceChildren();
     if (!assets.length) { assetList.innerHTML = '<div class="empty-state">Uploaded assets and real processing status appear here.</div>'; return; }
@@ -125,16 +139,33 @@
     updateDetectionBreakdown(allObservations, latestAgents, completed.length ? "ANALYZED" : "WAITING");
   }
 
-  function clearArtifacts() { selectedAssetId = null; currentMapResult = null; renderMap(); artifactLinks.replaceChildren(Object.assign(document.createElement("span"), { className: "empty-state", textContent: "No processed evidence selected." })); }
+  function updatePlanLayerOptions(assets) {
+    const selected = new Set(Array.from(planLayerSelect.selectedOptions, (option) => option.value));
+    const layers = assets.filter((asset) => asset.asset_kind === "geospatial_layer" && asset.status === "IMPORTED");
+    planLayerSelect.replaceChildren();
+    layers.forEach((asset) => {
+      const option = document.createElement("option"); option.value = asset.asset_id;
+      option.textContent = `${asset.display_name} · ${(asset.size_bytes / 1048576).toFixed(2)} MB`;
+      option.selected = selected.has(asset.asset_id); planLayerSelect.append(option);
+    });
+    planLayerSelect.disabled = !layers.length;
+  }
+
+  function clearArtifacts() { selectedAssetId = null; currentMapResult = null; renderMap(); artifactLinks.replaceChildren(Object.assign(document.createElement("span"), { className: "empty-state", textContent: "No processed evidence selected." })); document.getElementById("plan-response-button").disabled = true; savedPlans.replaceChildren(); planResults.replaceChildren(Object.assign(document.createElement("div"), { className: "empty-state", textContent: "No response plan has been calculated." })); }
   function selectAsset(asset) {
     selectedAssetId = asset.asset_id;
+    document.getElementById("plan-response-button").disabled = false;
+    document.getElementById("plan-note").textContent = `Planning input: ${asset.display_name}. Select any imported GIS layers and available resources.`;
+    planResults.replaceChildren(Object.assign(document.createElement("div"), { className: "empty-state", textContent: "No response plan has been calculated for this evidence." }));
+    loadSavedPlans(asset.asset_id);
     const assessment = asset.result.assessment;
     renderAgents(assessment.agents);
     const normalized = { ...assessment, assignments: assessment.assignments.map((a) => ({ ...a, observation_id: a.detection_id })), resource_summary: { teams_unassigned: assessment.resources_remaining?.teams ?? 0 }, incident_location: null, name: asset.display_name,
       observations: assessment.observations.map((o) => ({ ...o, note: `${o.class} · confidence ${(o.confidence * 100).toFixed(1)}% · ${o.georeference_status || "location unavailable"}` })) };
     renderObservations(normalized);
-    if (normalized.observations.some((o) => o.georeference_status === "APPROXIMATE")) renderMap(normalized);
-    else document.getElementById("map-status").textContent = "Detections are not mapped because valid camera/GNSS pose metadata is unavailable.";
+    const hasLocation = normalized.observations.some((o) => Number.isFinite(o.latitude) && Number.isFinite(o.longitude));
+    renderMap(normalized);
+    if (!hasLocation) document.getElementById("map-status").textContent = "Detections are not mapped because valid camera/GNSS pose metadata is unavailable.";
     artifactLinks.replaceChildren();
     const names = [asset.asset_kind === "uav_video" ? "annotated.mp4" : "annotated.jpg", "detections.json", "detections.csv", "detections.geojson", "report.json"];
     names.forEach((name) => {
@@ -143,6 +174,81 @@
       artifactLinks.append(link);
     });
   }
+
+  async function loadSavedPlans(assetId) {
+    savedPlans.replaceChildren();
+    try {
+      const response = await fetch(`/api/disaster/assets/${assetId}/response-plans`, { cache: "no-store" });
+      if (!response.ok) return;
+      const data = await response.json();
+      if (!data.plans.length) return;
+      const label = document.createElement("small"); label.className = "saved-plan-label"; label.textContent = "SAVED RESPONSE PLANS"; savedPlans.append(label);
+      data.plans.forEach((plan) => {
+        const button = document.createElement("button"); button.type = "button"; button.className = "saved-plan-button";
+        button.textContent = `${new Date(plan.created_at).toLocaleString()} · ${plan.plan_id.slice(0, 8)}`;
+        button.addEventListener("click", async () => {
+          const result = await fetch(`/api/disaster/assets/${assetId}/response-plans/${plan.plan_id}`, { cache: "no-store" });
+          const content = await result.json(); if (result.ok) renderResponsePlan(content);
+        });
+        savedPlans.append(button);
+      });
+    } catch { savedPlans.textContent = "Saved plan history is unavailable."; }
+  }
+
+  function renderResponsePlan(plan) {
+    const workflow = plan.workflow;
+    renderAgents(workflow.agents);
+    const summary = document.createElement("div"); summary.className = "plan-summary";
+    summary.textContent = `${plan.facility_count} facility points · ${plan.road_segment_count} road segments · ${plan.blocked_or_restricted_road_count} marked blocked/restricted · ${workflow.assignments.length} recommendations`;
+    const list = document.createElement("div"); list.className = "plan-recommendations";
+    const observationById = new Map(workflow.observations.map((item) => [item.id, item]));
+    workflow.assignments.forEach((assignment) => {
+      const observation = observationById.get(assignment.detection_id) || {};
+      const row = document.createElement("article"); row.className = "plan-recommendation";
+      const head = document.createElement("div"); head.className = "plan-recommendation-head";
+      const badge = document.createElement("span"); badge.className = `priority ${assignment.priority || "LOW"}`; badge.textContent = assignment.priority || "REVIEW";
+      const title = document.createElement("b"); title.textContent = `${observation.class || "Observation"} · ${assignment.detection_id || "unknown ID"}`;
+      head.append(badge, title);
+      const action = document.createElement("p"); action.textContent = assignment.action;
+      const reason = document.createElement("small"); reason.textContent = `Score ${observation.priority_score ?? "n/a"}/100 · ${(observation.priority_reasons || []).join("; ") || "No additional score factors"}`;
+      const access = document.createElement("small"); access.className = "plan-access-note"; access.textContent = assignment.road_layer_supplied ? "Road layer supplied; route safety still unverified." : "No road layer supplied; route/access unknown.";
+      row.append(head, action, reason, access); list.append(row);
+    });
+    if (!workflow.assignments.length) list.append(Object.assign(document.createElement("div"), { className: "empty-state", textContent: "No detections were available for response recommendations." }));
+    const geoAgent = workflow.agents.find((agent) => agent.name === "Geospatial Intelligence Agent");
+    if (geoAgent?.nearest_facilities?.length) {
+      const nearest = document.createElement("p"); nearest.className = "form-note";
+      nearest.textContent = `Nearest supplied facility for ${geoAgent.nearest_facilities[0].detection_id}: ${geoAgent.nearest_facilities[0].distance_m} m (${geoAgent.nearest_facilities[0].facility_id}). Coordinates and layer provenance require field verification.`;
+      list.prepend(nearest);
+    }
+    const warnings = document.createElement("ul"); warnings.className = "plan-warnings";
+    plan.warnings.forEach((warning) => warnings.append(Object.assign(document.createElement("li"), { textContent: warning })));
+    const exportButton = document.createElement("button"); exportButton.type = "button"; exportButton.className = "secondary"; exportButton.textContent = "↓ Download plan JSON";
+    exportButton.addEventListener("click", () => {
+      const blob = new Blob([JSON.stringify(plan, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob); const link = document.createElement("a"); link.href = url; link.download = `${plan.plan_id}-response-plan.json`; link.click(); window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    });
+    planResults.replaceChildren(summary, list, warnings, exportButton);
+  }
+
+  plannerForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (!selectedAssetId) return;
+    const button = document.getElementById("plan-response-button");
+    const status = document.getElementById("plan-note");
+    button.disabled = true; status.textContent = "Combining detections, GIS layers and resource counts…";
+    try {
+      const selectedLayers = Array.from(planLayerSelect.selectedOptions, (option) => option.value);
+      const response = await fetch(`/api/disaster/assets/${selectedAssetId}/response-plans`, {
+        method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({ geojson_asset_ids: selectedLayers, available_teams: Number(document.getElementById("plan-teams").value), available_vehicles: Number(document.getElementById("plan-vehicles").value) })
+      });
+      const plan = await response.json(); if (!response.ok) throw new Error(apiErrorMessage(plan, "Response plan could not be generated."));
+      renderResponsePlan(plan); status.textContent = `Plan ${plan.plan_id.slice(0, 8)} saved. Human confirmation is required for every action.`;
+      loadSavedPlans(selectedAssetId);
+    } catch (error) { status.textContent = `Planning failed: ${error.message}`; }
+    finally { button.disabled = !selectedAssetId; }
+  });
 
   uploadForm.addEventListener("submit", async (event) => {
     event.preventDefault();
@@ -157,7 +263,7 @@
     try {
       const url = `/api/disaster/assets?filename=${encodeURIComponent(file.name)}&source_type=${encodeURIComponent(sourceType)}`;
       const response = await fetch(url, { method: "POST", headers: { "Content-Type": "application/octet-stream", "X-Capture-Metadata": JSON.stringify(metadata) }, body: file });
-      const record = await response.json(); if (!response.ok) throw new Error(record.detail || "Upload failed.");
+      const record = await response.json(); if (!response.ok) throw new Error(apiErrorMessage(record, "Upload failed."));
       status.textContent = `${record.display_name} stored. Checking processing status…`;
       for (let attempt = 0; attempt < 50 && record.status === "QUEUED"; attempt++) {
         await wait(1200);

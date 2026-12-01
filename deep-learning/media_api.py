@@ -105,6 +105,7 @@ def delete_asset(asset_id: str):
     path.unlink(missing_ok=True)
     shutil.rmtree(RESULT_ROOT / asset_id, ignore_errors=True)
     conn = _connect()
+    conn.execute("DELETE FROM disaster_response_plans WHERE asset_id=?", (asset_id,))
     conn.execute("DELETE FROM disaster_assets WHERE asset_id=?", (asset_id,))
     conn.commit()
     conn.close()

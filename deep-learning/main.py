@@ -839,8 +839,10 @@ def delete_sample(sample_id: int):
 FRONTEND_DIR = BASE_DIR.parent / "frontend"
 from disaster_response import router as disaster_router
 from media_api import router as media_router
+from planning_api import router as planning_router
 app.include_router(disaster_router)
 app.include_router(media_router)
+app.include_router(planning_router)
 app.include_router(auth_router)
 from media_store import init_media_store
 init_media_store()

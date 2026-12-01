@@ -28,6 +28,7 @@ For real image/video inference, install the optional dependencies in that enviro
 - Camera-pose pixel projection marked `APPROXIMATE`, with explicit limitations; GCP evaluator computes mean, RMSE and p90 without implying future accuracy.
 - Offline illustrative map for synthetic training scenarios, local GeoJSON overlays and available georeferenced detections. It is not a basemap or a navigation tool.
 - Explainable capacity-aware response recommendations with dispatcher confirmation required.
+- GIS-aware planning joins completed detections with operator-supplied facility/road GeoJSON and team/vehicle counts, stores plan history, and reports nearest facility distances. It does not claim route safety.
 - Production sign-in, PBKDF2 password hashes, signed secure session cookies, host/origin/body checks, throttles and security headers.
 - Responsive dark/light command centre. Existing AgriTwin remains available.
 
@@ -39,7 +40,7 @@ Run the repository tests with the local venv:
 .\deep-learning\venv\Scripts\python.exe -m unittest discover -s .\tests -v
 ```
 
-Tests cover georeferencing and GCP metrics, the six-stage agent workflow, assessment/health handlers, session security and file/GeoJSON validation. The async HTTP upload integration test is skipped in the current Windows sandbox because its restricted environment blocks the socketpair needed to start asyncio's event loop; run it in a normal development shell before release.
+Tests cover georeferencing and GCP metrics, the six-stage agent workflow, GIS-aware response planning and plan persistence, assessment/health handlers, session security and file/GeoJSON validation. The async HTTP upload integration test is skipped in the current Windows sandbox because its restricted environment blocks the socketpair needed to start asyncio's event loop; run it in a normal development shell before release.
 
 ## Production configuration and Cloud Run
 
@@ -67,9 +68,10 @@ The Dockerfile listens on Cloud Run's `PORT` and uses one worker so the in-proce
 
 ## Limitations and official checklist
 
-This repo does not ship an aerial detector or damage model, real satellite/UAV imagery, calibration/flight log, independent GCPs, authoritative roads/facilities/population, route solver, or durable cloud media store. GeoTIFF is accepted and identified but its raster inference pipeline is not implemented. Actual <=10 m positional error is unverified. The synthetic fixture must remain labeled synthetic.
+This repo does not ship an aerial detector or damage model, real satellite/UAV imagery, calibration/flight log, independent GCPs, authoritative roads/facilities/population, route solver, or durable cloud media store. Uploaded GeoJSON is operator-supplied and not independently verified. GeoTIFF is accepted and identified but its raster inference pipeline is not implemented. Actual <=10 m positional error is unverified. The synthetic fixture must remain labeled synthetic.
 
 The full requirement matrix, resources, evaluation-readiness notes and data provenance guidance are in [documentation/DISASTER_REQUIREMENTS.md](documentation/DISASTER_REQUIREMENTS.md).
+Road/facility GeoJSON properties and the response-planning API are documented in [documentation/GIS_LAYER_SCHEMA.md](documentation/GIS_LAYER_SCHEMA.md).
 
 ## Retained AgriTwin functions
 
