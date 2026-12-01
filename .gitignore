@@ -33,3 +33,28 @@ dist/
 build/
 node_modules/
 .pytest_cache/
+
+# IDE, operating-system and editor scratch files
+.idea/
+.vscode/
+*.code-workspace
+.DS_Store
+Thumbs.db
+Desktop.ini
+*.swp
+*.swo
+*.tmp
+*.temp
+*.bak
+
+# Local credentials and private key material
+credentials.json
+service-account*.json
+*.pem
+*.key
+
+# Local test reports and coverage output
+.coverage
+htmlcov/
+coverage.xml
+test-results/
