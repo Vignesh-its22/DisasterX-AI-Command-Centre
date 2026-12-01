@@ -54,6 +54,7 @@
           <div class="two-col"><label>Hazard type<select id="hazard"><option value="flood">Flood</option><option value="cyclone">Cyclone</option><option value="earthquake">Earthquake</option><option value="landslide">Landslide</option></select></label><label>Available teams<input id="teams" type="number" min="0" max="100" value="4" required></label></div>
           <div class="two-col"><label>Latitude<input id="latitude" type="number" min="-90" max="90" step="any" value="13.0827" required></label><label>Longitude<input id="longitude" type="number" min="-180" max="180" step="any" value="80.2707" required></label></div>
           <label>Response vehicles<input id="vehicles" type="number" min="0" max="100" value="3" required></label>
+          <label>Optional GIS context<select id="incident-layers" multiple size="3" aria-describedby="incident-layer-help"></select><small id="incident-layer-help">Imported GeoJSON only · up to five layers · observations remain synthetic in this scenario.</small></label>
           <button class="primary" id="assess-button" type="submit" disabled><span>▶</span> Run multi-agent assessment</button>
           <p class="form-note" id="form-note" aria-live="polite">The sample workflow runs locally using transparent rules and synthetic evidence.</p>
         </form>

@@ -25,6 +25,7 @@ For real image/video inference, install the optional dependencies in that enviro
 - Evidence intake for UAV JPG/PNG/MP4, satellite JPG/PNG/TIFF, WGS84 GeoJSON and flight-log CSV, with streaming size caps, content checks, image decoding limits and private storage.
 - Local ONNX detection adapter for images and sampled UAV video; creates annotated image/video plus JSON, CSV, GeoJSON and a structured report when inference runs.
 - Six connected deterministic analysis stages: image intelligence, damage assessment, geospatial intelligence, risk prioritisation, emergency response and report generation.
+- The training scenario can use imported GIS facility/road layers to demonstrate the same geospatial and response stages; every observation in that scenario stays marked synthetic.
 - Camera-pose pixel projection marked `APPROXIMATE`, with explicit limitations; GCP evaluator computes mean, RMSE and p90 without implying future accuracy.
 - Offline illustrative map for synthetic training scenarios, local GeoJSON overlays and available georeferenced detections. It is not a basemap or a navigation tool.
 - Explainable capacity-aware response recommendations with dispatcher confirmation required.

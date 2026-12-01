@@ -21,6 +21,7 @@
   const artifactLinks = document.getElementById("artifact-links");
   const plannerForm = document.getElementById("response-plan-form");
   const planLayerSelect = document.getElementById("plan-layers");
+  const incidentLayerSelect = document.getElementById("incident-layers");
   const planResults = document.getElementById("response-plan-results");
   const savedPlans = document.getElementById("saved-response-plans");
 
@@ -140,15 +141,17 @@
   }
 
   function updatePlanLayerOptions(assets) {
-    const selected = new Set(Array.from(planLayerSelect.selectedOptions, (option) => option.value));
     const layers = assets.filter((asset) => asset.asset_kind === "geospatial_layer" && asset.status === "IMPORTED");
-    planLayerSelect.replaceChildren();
-    layers.forEach((asset) => {
-      const option = document.createElement("option"); option.value = asset.asset_id;
-      option.textContent = `${asset.display_name} · ${(asset.size_bytes / 1048576).toFixed(2)} MB`;
-      option.selected = selected.has(asset.asset_id); planLayerSelect.append(option);
+    [planLayerSelect, incidentLayerSelect].forEach((select) => {
+      const selected = new Set(Array.from(select.selectedOptions, (option) => option.value));
+      select.replaceChildren();
+      layers.forEach((asset) => {
+        const option = document.createElement("option"); option.value = asset.asset_id;
+        option.textContent = `${asset.display_name} · ${(asset.size_bytes / 1048576).toFixed(2)} MB`;
+        option.selected = selected.has(asset.asset_id); select.append(option);
+      });
+      select.disabled = !layers.length;
     });
-    planLayerSelect.disabled = !layers.length;
   }
 
   function clearArtifacts() { selectedAssetId = null; currentMapResult = null; renderMap(); artifactLinks.replaceChildren(Object.assign(document.createElement("span"), { className: "empty-state", textContent: "No processed evidence selected." })); document.getElementById("plan-response-button").disabled = true; savedPlans.replaceChildren(); planResults.replaceChildren(Object.assign(document.createElement("div"), { className: "empty-state", textContent: "No response plan has been calculated." })); }
@@ -489,7 +492,8 @@
           latitude: Number(document.getElementById("latitude").value),
           longitude: Number(document.getElementById("longitude").value),
           available_teams: Number(document.getElementById("teams").value),
-          available_vehicles: Number(document.getElementById("vehicles").value)
+          available_vehicles: Number(document.getElementById("vehicles").value),
+          geojson_asset_ids: Array.from(incidentLayerSelect.selectedOptions, (option) => option.value)
         })
       });
       const data = await response.json();

@@ -11,6 +11,7 @@ from uuid import uuid4
 from fastapi import APIRouter
 from pydantic import BaseModel, Field
 from disaster_agents import orchestrate_incident
+from planning_api import load_geospatial_context
 
 router = APIRouter(prefix="/api/disaster", tags=["disaster-response"])
 
@@ -22,11 +23,13 @@ class IncidentRequest(BaseModel):
     hazard: Literal["flood", "cyclone", "earthquake", "landslide"] = "flood"
     available_teams: int = Field(default=4, ge=0, le=100)
     available_vehicles: int = Field(default=3, ge=0, le=100)
+    geojson_asset_ids: list[str] = Field(default_factory=list, max_length=5)
 
 
 def build_assessment(request: IncidentRequest) -> dict:
     """Run transparent, deterministic specialists over a synthetic evidence set."""
     incident_id = f"INC-{uuid4().hex[:8].upper()}"
+    facilities, roads, source_layers = load_geospatial_context(request.geojson_asset_ids)
     # Relative offsets keep the demonstration observations near the incident.
     observations = [
         {"id": "OBS-001", "class": "person", "offset_n": 0.012, "offset_e": 0.004, "bbox": [532, 210, 614, 344], "frame": 125, "confidence": 0.93, "damage": "people_need_assistance", "severity": 5, "access": "blocked", "note": "Synthetic observation: two people on an elevated rooftop."},
@@ -77,6 +80,7 @@ def build_assessment(request: IncidentRequest) -> dict:
         })
     workflow = orchestrate_incident(
         agent_input, evidence_mode="SYNTHETIC_DEMO",
+        facilities=facilities, roads=roads,
         resources={"teams": request.available_teams, "vehicles": request.available_vehicles},
     )
     workflow_by_id = {item["id"]: item for item in workflow["observations"]}
@@ -98,6 +102,7 @@ def build_assessment(request: IncidentRequest) -> dict:
         "incident_location": {"latitude": request.latitude, "longitude": request.longitude},
         "evidence_mode": "SYNTHETIC_DEMO",
         "disclaimer": "All observations are synthetic demonstration data. No uploaded imagery or live sensor feed was analyzed. Verify conditions with responders before deployment.",
+        "gis_context": {"facility_count": len(facilities), "road_segment_count": len(roads), "source_layers": source_layers, "verification_status": "OPERATOR_SUPPLIED_UNVERIFIED"},
         "agents": agents,
         "agent_report": workflow["report"],
         "resource_summary": {"teams_available": request.available_teams, "vehicles_available": request.available_vehicles, "teams_unassigned": remaining.get("teams", teams), "vehicles_unassigned": remaining.get("vehicles", vehicles)},

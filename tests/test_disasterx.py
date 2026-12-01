@@ -137,6 +137,10 @@ class ResponsePlanningTests(unittest.TestCase):
         self.assertFalse(plan["workflow"]["assignments"][0]["access_verified"])
         self.assertEqual(list_response_plans(evidence_id)[0]["plan_id"], plan["plan_id"])
         self.assertEqual(get_response_plan(plan["plan_id"], evidence_id)["facility_count"], 1)
+        synthetic_demo = build_assessment(IncidentRequest(geojson_asset_ids=[layer_id]))
+        self.assertEqual(synthetic_demo["evidence_mode"], "SYNTHETIC_DEMO")
+        self.assertEqual(synthetic_demo["gis_context"]["facility_count"], 1)
+        self.assertEqual(synthetic_demo["agents"][2]["nearest_facilities"][0]["facility_id"], "hospital-1")
         delete_asset(evidence_id)
         delete_asset(layer_id)
 

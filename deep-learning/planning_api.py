@@ -97,28 +97,19 @@ def _parse_layer(layer: dict, source: dict) -> tuple[list[dict], list[dict]]:
     return facilities, roads
 
 
-@router.post("/assets/{asset_id}/response-plans", status_code=201)
-def create_response_plan(asset_id: str, request: ResponsePlanRequest):
-    source = get_asset(asset_id)
-    if not source:
-        raise HTTPException(status_code=404, detail="Evidence asset not found.")
-    if source["status"] != "COMPLETE" or not (source.get("result") or {}).get("inference_performed"):
-        raise HTTPException(status_code=409, detail="Response planning requires a completed model-inference asset.")
-    assessment = (source.get("result") or {}).get("assessment")
-    if not isinstance(assessment, dict) or not isinstance(assessment.get("observations"), list):
-        raise HTTPException(status_code=409, detail="Processed detections are unavailable for this evidence asset.")
-    if len(set(request.geojson_asset_ids)) != len(request.geojson_asset_ids):
-        raise HTTPException(status_code=422, detail="GIS layer asset IDs must be unique.")
-
+def load_geospatial_context(asset_ids: list[str]) -> tuple[list[dict], list[dict], list[dict]]:
+    """Load only validated imported layers and preserve source provenance."""
+    if len(asset_ids) > 5 or len(set(asset_ids)) != len(asset_ids):
+        raise HTTPException(status_code=422, detail="Choose up to five unique GeoJSON layer assets.")
     facilities: list[dict] = []
     roads: list[dict] = []
     source_layers = []
-    for layer_id in request.geojson_asset_ids:
+    for layer_id in asset_ids:
         layer_asset = get_asset(layer_id)
         if not layer_asset:
             raise HTTPException(status_code=404, detail="A selected GIS layer was not found.")
         if layer_asset["asset_kind"] != "geospatial_layer" or layer_asset["status"] != "IMPORTED":
-            raise HTTPException(status_code=422, detail="Response planning accepts only validated, imported GeoJSON layers.")
+            raise HTTPException(status_code=422, detail="GIS context accepts only validated, imported GeoJSON layers.")
         layer_path = internal_asset_path(layer_id)
         if not layer_path:
             raise HTTPException(status_code=404, detail="A selected GIS source file is unavailable.")
@@ -138,6 +129,20 @@ def create_response_plan(asset_id: str, request: ResponsePlanRequest):
             "accepted_facilities": len(parsed_facilities),
             "accepted_road_segments": len(parsed_roads),
         })
+    return facilities, roads, source_layers
+
+
+@router.post("/assets/{asset_id}/response-plans", status_code=201)
+def create_response_plan(asset_id: str, request: ResponsePlanRequest):
+    source = get_asset(asset_id)
+    if not source:
+        raise HTTPException(status_code=404, detail="Evidence asset not found.")
+    if source["status"] != "COMPLETE" or not (source.get("result") or {}).get("inference_performed"):
+        raise HTTPException(status_code=409, detail="Response planning requires a completed model-inference asset.")
+    assessment = (source.get("result") or {}).get("assessment")
+    if not isinstance(assessment, dict) or not isinstance(assessment.get("observations"), list):
+        raise HTTPException(status_code=409, detail="Processed detections are unavailable for this evidence asset.")
+    facilities, roads, source_layers = load_geospatial_context(request.geojson_asset_ids)
 
     workflow = orchestrate_incident(
         assessment["observations"],
