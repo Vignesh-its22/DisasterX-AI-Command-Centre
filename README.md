@@ -73,6 +73,7 @@ This repo does not ship an aerial detector or damage model, real satellite/UAV i
 
 The full requirement matrix, resources, evaluation-readiness notes and data provenance guidance are in [documentation/DISASTER_REQUIREMENTS.md](documentation/DISASTER_REQUIREMENTS.md).
 Road/facility GeoJSON properties and the response-planning API are documented in [documentation/GIS_LAYER_SCHEMA.md](documentation/GIS_LAYER_SCHEMA.md).
+Use [documentation/TEST_GUIDE.md](documentation/TEST_GUIDE.md) with the bundled, explicitly synthetic image and GIS fixtures in `documentation/samples/` to walk through the end-to-end local workflow.
 
 ## Retained AgriTwin functions
 

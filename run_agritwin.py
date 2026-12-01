@@ -1,6 +1,7 @@
 """Start the local project API, reusing its API or selecting another local port."""
 import json
 import os
+import shutil
 import socket
 import subprocess
 import sys
@@ -12,7 +13,35 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 BACKEND = ROOT / "deep-learning"
-PYTHON = BACKEND / "venv" / "Scripts" / "python.exe"
+
+
+def select_python():
+    """Use the project environment first, with local Python fallbacks for checkout runs."""
+    candidates = [
+        os.environ.get("DISASTERX_PYTHON"),
+        str(BACKEND / "venv" / "Scripts" / "python.exe"),
+        sys.executable,
+        shutil.which("python"),
+        shutil.which("py"),
+    ]
+    # Deduplicate candidates while preserving preference order.
+    seen = set()
+    for candidate in candidates:
+        if not candidate:
+            continue
+        resolved = str(Path(candidate).resolve())
+        if resolved in seen:
+            continue
+        seen.add(resolved)
+        if Path(resolved).is_file():
+            probe = subprocess.run(
+                [resolved, "-c", "import fastapi, uvicorn"],
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                timeout=10, check=False,
+            )
+            if probe.returncode == 0:
+                return resolved
+    return None
 
 
 def local_project_api_is_running(port):
@@ -34,8 +63,11 @@ def port_is_free(port):
 
 
 def main():
-    if not PYTHON.exists():
-        print(f"Python environment not found: {PYTHON}")
+    python = select_python()
+    if not python:
+        print("No Python runtime with FastAPI and Uvicorn is available.")
+        print("Create deep-learning\\venv and install deep-learning\\requirements.txt,")
+        print("or set DISASTERX_PYTHON to a compatible Python executable.")
         return 1
 
     port = next((p for p in range(8000, 8011) if local_project_api_is_running(p)), None)
@@ -46,11 +78,11 @@ def main():
         if port is None:
             print("No free port found between 8000 and 8010.")
             return 1
-        log = (ROOT / "agritwin-server.log").open("a", encoding="utf-8")
+        log = (ROOT / "disasterx-server.log").open("a", encoding="utf-8")
         print(f"Starting DisasterX AI API on port {port}...")
         flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
         subprocess.Popen(
-            [str(PYTHON), "-m", "uvicorn", "main:app", "--host", "127.0.0.1", "--port", str(port)],
+            [python, "-m", "uvicorn", "main:app", "--host", "127.0.0.1", "--port", str(port)],
             cwd=str(BACKEND), stdout=log, stderr=subprocess.STDOUT,
             creationflags=flags, close_fds=True,
         )
@@ -59,7 +91,7 @@ def main():
                 break
             time.sleep(1)
         else:
-            print(f"DisasterX AI did not become ready. Check {ROOT / 'agritwin-server.log'}")
+            print(f"DisasterX AI did not become ready. Check {ROOT / 'disasterx-server.log'}")
             return 1
 
     url = f"http://127.0.0.1:{port}"

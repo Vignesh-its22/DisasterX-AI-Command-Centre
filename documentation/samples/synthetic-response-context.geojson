@@ -1,0 +1,21 @@
+{
+  "type": "FeatureCollection",
+  "name": "SYNTHETIC TRAINING DATA - NOT VERIFIED",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {"name": "SYNTHETIC TRAINING SHELTER", "kind": "shelter", "status": "illustrative_only", "verified": false},
+      "geometry": {"type": "Point", "coordinates": [80.2670, 13.0860]}
+    },
+    {
+      "type": "Feature",
+      "properties": {"name": "SYNTHETIC TRAINING CLINIC", "kind": "hospital", "status": "illustrative_only", "verified": false},
+      "geometry": {"type": "Point", "coordinates": [80.2760, 13.0780]}
+    },
+    {
+      "type": "Feature",
+      "properties": {"name": "SYNTHETIC ROAD - ACCESS UNVERIFIED", "kind": "road", "access": "unknown", "verified": false},
+      "geometry": {"type": "LineString", "coordinates": [[80.2580, 13.0740], [80.2640, 13.0800], [80.2700, 13.0850], [80.2780, 13.0890]]}
+    }
+  ]
+}
